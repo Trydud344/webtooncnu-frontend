@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import { readSignedIn, writeSignedIn } from '../session.js'
+import { writeSignedIn } from '../session.js'
 import { useTurnstile, withTurnstile } from '../turnstile.js'
 
 const emptyMember = () => ({ full_name: '', unit_name: '', locality: '', school_class: '' })
@@ -52,14 +52,19 @@ function filledPeople(rows) {
   return rows.filter((row) => Object.values(row).some((value) => value.trim() !== ''))
 }
 
-export default function Inscriere({ onBack }) {
+function hasPartialPerson(rows) {
+  return rows.some((row) => Object.values(row).some((value) => value.trim() === ''))
+}
+
+export default function Inscriere({ onBack, onEnter }) {
   const [edition, setEdition] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
+  const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
   const [members, setMembers] = useState([emptyMember(), emptyMember()])
   const [coordinators, setCoordinators] = useState([emptyCoordinator()])
+  const signedUpEmailRef = useRef('')
   const signupCheck = useTurnstile('signup')
   const loginCheck = useTurnstile('login')
   const registrationCheck = useTurnstile('registration')
@@ -101,22 +106,43 @@ export default function Inscriere({ onBack }) {
     }
     const people = filledPeople(members)
     const teachers = filledPeople(coordinators)
-    if (people.length < 2 || people.length > 6) {
-      setError('Echipa are între 2 și 6 membri.')
+    if (people.length > 6) {
+      setError('Echipa poate avea cel mult 6 membri.')
       return
     }
-    if (teachers.length < 1 || teachers.length > 2) {
-      setError('Este nevoie de 1 sau 2 profesori coordonatori.')
+    if (hasPartialPerson(people)) {
+      setError('Pentru fiecare membru adăugat, completează numele, unitatea, localitatea și clasa.')
       return
     }
-    if (!form.get('gdpr') || !form.get('partnership')) {
-      setError('Ambele acorduri sunt obligatorii.')
+    if (teachers.length > 2) {
+      setError('Echipa poate avea cel mult 2 profesori coordonatori.')
+      return
+    }
+    if (hasPartialPerson(teachers)) {
+      setError('Pentru fiecare coordonator adăugat, completează numele, emailul și telefonul.')
       return
     }
 
+    const fields = {}
+    const title = String(form.get('title') || '').trim()
+    const categoryId = String(form.get('category_id') || '').trim()
+    const primaryUnitName = String(form.get('primary_unit_name') || '').trim()
+    const primaryLocality = String(form.get('primary_locality') || '').trim()
+    const primaryCounty = String(form.get('primary_county') || '').trim()
+    const unitType = String(form.get('unit_type') || '').trim()
+    if (title) fields.title = title
+    if (categoryId) fields.category_id = categoryId
+    if (primaryUnitName) fields.primary_unit_name = primaryUnitName
+    if (primaryLocality) fields.primary_locality = primaryLocality
+    if (primaryCounty) fields.primary_county = primaryCounty
+    if (unitType) fields.unit_type = unitType
+    if (form.get('gdpr')) fields.gdpr_consent = true
+    if (form.get('partnership')) fields.partnership_ack = true
+
+    const normalizedEmail = email.trim().toLowerCase()
     setBusy(true)
     try {
-      if (!readSignedIn()) {
+      if (signedUpEmailRef.current !== normalizedEmail) {
         await withTurnstile(signupCheck, (turnstile_token) => api('/api/auth/signup', {
           method: 'POST',
           body: { email, password, turnstile_token },
@@ -125,31 +151,31 @@ export default function Inscriere({ onBack }) {
           method: 'POST',
           body: { email, password, turnstile_token },
         }))
+        signedUpEmailRef.current = normalizedEmail
         writeSignedIn(true)
       }
-      await withTurnstile(registrationCheck, (turnstile_token) => api('/api/me/registration', {
-        method: 'PUT',
-        body: {
-          title: String(form.get('title') || ''),
-          category_id: String(form.get('category_id') || ''),
-          primary_unit_name: String(form.get('primary_unit_name') || ''),
-          primary_locality: String(form.get('primary_locality') || ''),
-          primary_county: String(form.get('primary_county') || ''),
-          unit_type: String(form.get('unit_type') || ''),
-          gdpr_consent: true,
-          partnership_ack: true,
-          turnstile_token,
-        },
-      }))
-      await withTurnstile(peopleCheck, (turnstile_token) => api('/api/me/registration/people', {
-        method: 'PUT',
-        body: { members: people, coordinators: teachers, turnstile_token },
-      }))
-      await withTurnstile(submitCheck, (turnstile_token) => api('/api/me/registration/submit', {
-        method: 'POST',
-        body: { turnstile_token },
-      }))
-      setDone(true)
+      let latest = null
+      if (Object.keys(fields).length) {
+        latest = await withTurnstile(registrationCheck, (turnstile_token) => api('/api/me/registration', {
+          method: 'PUT',
+          body: { ...fields, turnstile_token },
+        }))
+      }
+      if (people.length || teachers.length) {
+        latest = await withTurnstile(peopleCheck, (turnstile_token) => api('/api/me/registration/people', {
+          method: 'PUT',
+          body: { members: people, coordinators: teachers, turnstile_token },
+        }))
+      }
+      if (latest && Array.isArray(latest.missing) && latest.missing.length === 0) {
+        await withTurnstile(submitCheck, (turnstile_token) => api('/api/me/registration/submit', {
+          method: 'POST',
+          body: { turnstile_token },
+        }))
+        setDone('submitted')
+      } else {
+        setDone('draft')
+      }
     } catch (err) {
       setError(readable(err))
     } finally {
@@ -163,10 +189,17 @@ export default function Inscriere({ onBack }) {
         <header className="hero">
           <h1>cont creat</h1>
           <p className="lede">
-            Echipa este înscrisă. Confirmarea ajunge pe emailul contului.
+            {done === 'submitted'
+              ? 'Echipa este înscrisă. Confirmarea ajunge pe emailul contului.'
+              : 'Contul a fost creat. Poți completa restul datelor echipei din platformă înainte de închiderea înscrierilor.'}
           </p>
         </header>
-        <section>
+        <section className="actions">
+          {onEnter ? (
+            <button type="button" className="text-btn" onClick={onEnter}>
+              intră în platformă
+            </button>
+          ) : null}
           <button type="button" className="text-btn" onClick={onBack}>
             înapoi
           </button>
@@ -190,6 +223,7 @@ export default function Inscriere({ onBack }) {
         {loadError ? <p className="form-error">{loadError}</p> : null}
         <form className="form wide signup-form" onSubmit={submit}>
           <h2>cont</h2>
+          <p className="form-note">Doar emailul și parola sunt obligatorii acum. Restul datelor pot fi completate mai târziu din cont.</p>
           <label className="field">
             <span>email</span>
             <input type="email" name="email" required autoComplete="email" placeholder="nume@exemplu.ro" />
@@ -206,12 +240,12 @@ export default function Inscriere({ onBack }) {
           <h2>webtoon</h2>
           <label className="field">
             <span>titlu</span>
-            <input name="title" required minLength={3} maxLength={100} placeholder="Titlul webtoon-ului" />
+            <input name="title" minLength={3} maxLength={100} placeholder="Titlul webtoon-ului" />
           </label>
           <label className="field">
             <span>secțiune</span>
-            <select name="category_id" required defaultValue="">
-              <option value="" disabled>
+            <select name="category_id" defaultValue="">
+              <option value="">
                 alege secțiunea
               </option>
               {(edition?.categories || []).map((category) => (
@@ -225,19 +259,22 @@ export default function Inscriere({ onBack }) {
           <h2>unitatea principală</h2>
           <label className="field">
             <span>nume</span>
-            <input name="primary_unit_name" required maxLength={200} />
+            <input name="primary_unit_name" maxLength={200} />
           </label>
           <label className="field">
             <span>localitate</span>
-            <input name="primary_locality" required maxLength={200} />
+            <input name="primary_locality" maxLength={200} />
           </label>
           <label className="field">
             <span>județ</span>
-            <input name="primary_county" required maxLength={200} />
+            <input name="primary_county" maxLength={200} />
           </label>
           <label className="field">
             <span>tip</span>
-            <select name="unit_type" required defaultValue="scoala">
+            <select name="unit_type" defaultValue="">
+              <option value="">
+                alege tipul
+              </option>
               {UNIT_TYPES.map((item) => (
                 <option key={item.value} value={item.value}>
                   {item.label}
@@ -247,14 +284,13 @@ export default function Inscriere({ onBack }) {
           </label>
 
           <h2>membri</h2>
-          <p className="form-note">Între 2 și 6 elevi. Nume, unitate, localitate și clasă.</p>
+          <p className="form-note">Între 2 și 6 elevi pentru jurizare. Nume, unitate, localitate și clasă (opțional acum).</p>
           {members.map((member, index) => (
             <div className="person" key={index}>
               <h3>membru {index + 1}</h3>
               <label className="field">
                 <span>nume și prenume</span>
                 <input
-                  required
                   value={member.full_name}
                   onChange={(event) => patchMember(index, 'full_name', event.target.value)}
                 />
@@ -262,7 +298,6 @@ export default function Inscriere({ onBack }) {
               <label className="field">
                 <span>unitate</span>
                 <input
-                  required
                   value={member.unit_name}
                   onChange={(event) => patchMember(index, 'unit_name', event.target.value)}
                 />
@@ -270,7 +305,6 @@ export default function Inscriere({ onBack }) {
               <label className="field">
                 <span>localitate</span>
                 <input
-                  required
                   value={member.locality}
                   onChange={(event) => patchMember(index, 'locality', event.target.value)}
                 />
@@ -278,7 +312,6 @@ export default function Inscriere({ onBack }) {
               <label className="field">
                 <span>clasă</span>
                 <input
-                  required
                   value={member.school_class}
                   onChange={(event) => patchMember(index, 'school_class', event.target.value)}
                 />
@@ -301,14 +334,13 @@ export default function Inscriere({ onBack }) {
           ) : null}
 
           <h2>coordonatori</h2>
-          <p className="form-note">Unul sau doi profesori.</p>
+          <p className="form-note">Unul sau doi profesori pentru jurizare (opțional acum).</p>
           {coordinators.map((coordinator, index) => (
             <div className="person" key={index}>
               <h3>coordonator {index + 1}</h3>
               <label className="field">
                 <span>nume și prenume</span>
                 <input
-                  required
                   value={coordinator.full_name}
                   onChange={(event) => patchCoordinator(index, 'full_name', event.target.value)}
                 />
@@ -317,7 +349,6 @@ export default function Inscriere({ onBack }) {
                 <span>email</span>
                 <input
                   type="email"
-                  required
                   value={coordinator.email}
                   onChange={(event) => patchCoordinator(index, 'email', event.target.value)}
                 />
@@ -325,7 +356,6 @@ export default function Inscriere({ onBack }) {
               <label className="field">
                 <span>telefon</span>
                 <input
-                  required
                   value={coordinator.phone}
                   onChange={(event) => patchCoordinator(index, 'phone', event.target.value)}
                   placeholder="07xxxxxxxx"
@@ -354,11 +384,11 @@ export default function Inscriere({ onBack }) {
 
           <div className="agreements">
             <label className="check">
-              <input type="checkbox" name="gdpr" required />
+              <input type="checkbox" name="gdpr" />
               <span>Sunt de acord cu prelucrarea datelor pentru înscrierea în concurs.</span>
             </label>
             <label className="check">
-              <input type="checkbox" name="partnership" required />
+              <input type="checkbox" name="partnership" />
               <span>Confirm că unitatea participă pe baza parteneriatului cu organizatorul.</span>
             </label>
           </div>

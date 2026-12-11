@@ -42,7 +42,9 @@ export default function App() {
   const [archived, setArchived] = useState(false)
   const [repairing, setRepairing] = useState(false)
   const [holdPlatformNav, setHoldPlatformNav] = useState(false)
+  const [gapHeight, setGapHeight] = useState(0)
   const pendingHashRef = useRef('')
+  const gapRef = useRef(null)
   const view = route.view
   const section = route.section
   const onOwnProfile = view === 'echipa' && Boolean(ownProfileId) && route.profileId === ownProfileId
@@ -228,11 +230,41 @@ export default function App() {
     setHoldPlatformNav(onPlatform)
     navigate('login')
   }
+  const enterTeamPlatform = () => {
+    fetch('/api/me/profile', { credentials: 'include' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data?.id) {
+          navigate('platforma')
+          return
+        }
+        setOwnProfileId(data.id)
+        setMissing(Array.isArray(data.missing) ? data.missing : [])
+        openProfile(data.id)
+      })
+      .catch(() => navigate('platforma'))
+  }
   const showGap = onPlatform && missing.length > 0 && !archived
   const showArchive = archived
 
+  useEffect(() => {
+    const node = gapRef.current
+    if (!node || (!showGap && !showArchive)) {
+      setGapHeight(0)
+      return undefined
+    }
+    const measure = () => setGapHeight(Math.ceil(node.getBoundingClientRect().height))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [showGap, showArchive, missing])
+
   return (
-    <div className={[isProfileViewer ? 'team-shell' : 'app-shell', view === 'login' ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}>
+    <div
+      className={[isProfileViewer ? 'team-shell' : 'app-shell', view === 'login' ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}
+      style={gapHeight ? { '--gap-height': `${gapHeight}px` } : undefined}
+    >
       {narrow ? (
         <MobileNav items={navItems} active={navActive} onEvent={go} />
       ) : (
@@ -272,16 +304,23 @@ export default function App() {
         zIndex={50}
       />
       {showArchive ? (
-        <p className="platform-gap">
-          <span>Acest cont a fost arhivat deoarece ediția la care s-a înscris s-a încheiat. Creează un cont nou pentru a participa la ediția curentă.</span>
-          <button type="button" className="team-edit" onClick={() => navigate('inscriere')}>înscriere</button>
-        </p>
+        <div className="platform-gap" ref={gapRef}>
+          <div className="platform-gap-row">
+            <span>Acest cont a fost arhivat deoarece ediția la care s-a înscris s-a încheiat. Creează un cont nou pentru a participa la ediția curentă.</span>
+            <button type="button" className="team-edit" onClick={() => navigate('inscriere')}>înscriere</button>
+          </div>
+        </div>
       ) : null}
       {showGap ? (
-        <p className="platform-gap">
-          <span>!!! Lipsesc date obligatorii. Echipa nu va intra în faza de jurizare. !!!</span>
-          <button type="button" className="team-edit" onClick={() => setRepairing(true)}>repara acum</button>
-        </p>
+        <div className="platform-gap" ref={gapRef} role="alert">
+          <div className="platform-gap-row">
+            <span>!!! Lipsesc date obligatorii. Echipa nu va intra în faza de jurizare. !!!</span>
+            <button type="button" className="team-edit" onClick={() => setRepairing(true)}>repara acum</button>
+          </div>
+          <p className="platform-gap-fields">
+            Lipsesc: {missing.join(', ')}.
+          </p>
+        </div>
       ) : null}
       {repairing && !archived ? (
         <RepairPanel
@@ -350,21 +389,11 @@ export default function App() {
               navigate('acasa')
               return
             }
-            fetch('/api/me/profile', { credentials: 'include' })
-              .then((response) => (response.ok ? response.json() : null))
-              .then((data) => {
-                if (!data?.id) {
-                  navigate('platforma')
-                  return
-                }
-                setOwnProfileId(data.id)
-                openProfile(data.id)
-              })
-              .catch(() => navigate('platforma'))
+            enterTeamPlatform()
           }}
         />
       ) : view === 'inscriere' ? (
-        <Inscriere onBack={() => navigate('acasa')} />
+        <Inscriere onBack={() => navigate('acasa')} onEnter={enterTeamPlatform} />
       ) : view === 'evenimente' ? (
         <Evenimente />
       ) : view === 'editii' ? (

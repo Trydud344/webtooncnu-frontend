@@ -562,18 +562,33 @@ body nav-bar .nb-highlight {
 
 .platform-gap {
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: min(64rem, calc(100% - 2rem));
+  margin: 0.75rem auto 0;
+  padding: 0.55rem 1.25rem;
+  border-radius: 1.25rem;
+  background: #c4161c;
+  color: var(--heading);
+  text-align: center;
+}
+
+.platform-gap-row {
+  display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
   gap: 0.35rem 1rem;
-  width: fit-content;
-  max-width: calc(100% - 2rem);
-  margin: 0.75rem auto 0;
-  padding: 0.45rem 1.15rem;
-  border-radius: 999px;
-  background: #c4161c;
-  color: var(--heading);
-  text-align: center;
+}
+
+.platform-gap-fields {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  opacity: 0.92;
 }
 
 .team-shell .platform-gap {
@@ -586,7 +601,7 @@ body nav-bar .nb-highlight {
 }
 
 .team-shell.has-gap .team-page {
-  padding-top: 10rem;
+  padding-top: calc(7.25rem + var(--gap-height, 3.5rem));
 }
 
 .repair-backdrop {

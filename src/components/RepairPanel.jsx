@@ -108,6 +108,7 @@ export default function RepairPanel({ onClose, onSaved }) {
   const [busy, setBusy] = useState(false)
   const registrationCheck = useTurnstile('registration')
   const peopleCheck = useTurnstile('people')
+  const submitCheck = useTurnstile('registration-submit')
 
   useEffect(() => {
     const onKey = (event) => {
@@ -180,6 +181,12 @@ export default function RepairPanel({ onClose, onSaved }) {
           body: { members, coordinators, turnstile_token },
         }))
       }
+      if (!(latest.missing || []).length && latest.content_status === 'draft') {
+        latest = await withTurnstile(submitCheck, (turnstile_token) => api('/api/me/registration/submit', {
+          method: 'POST',
+          body: { turnstile_token },
+        }))
+      }
       setRegistration(latest)
       setDraft(seed(latest))
       onSaved(latest.missing || [])
@@ -194,7 +201,7 @@ export default function RepairPanel({ onClose, onSaved }) {
           newCoordinators: current.newCoordinators,
           editCoordinators: current.editCoordinators,
         }))
-        onSaved(latest.missing || [])
+        if ((latest.missing || []).length) onSaved(latest.missing)
       }
     } finally {
       setBusy(false)
@@ -377,6 +384,7 @@ export default function RepairPanel({ onClose, onSaved }) {
         <div className="turnstile-group">
           <div ref={registrationCheck.containerRef} className="turnstile" />
           <div ref={peopleCheck.containerRef} className="turnstile" />
+          <div ref={submitCheck.containerRef} className="turnstile" />
         </div>
         <button type="submit" className="repair-save" disabled={busy || !draft}>
           {busy ? 'se salvează…' : 'salvează'}
