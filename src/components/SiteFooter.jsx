@@ -26,6 +26,7 @@ const COLUMNS = [
       { label: 'anunțuri', href: '/platforma' },
       { label: 'galerie', href: '/platforma/galerie' },
       { label: 'echipa mea', href: '/platforma/echipa' },
+      { label: 'canvas', href: 'https://platforma.cnutoons.com' },
     ],
   },
   {
