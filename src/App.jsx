@@ -217,6 +217,7 @@ export default function App() {
 
   const onPlatform = view === 'platforma' || onOwnProfile || (view === 'resurse' && resurseOpenedFromPlatform())
   const platformNav = onPlatform || (view === 'login' && holdPlatformNav)
+  const isAuthView = view === 'login' || view === 'inscriere'
   const narrow = useNarrow()
   const navItems = platformNav ? platformItems : ITEMS
   const navActive = view === 'login'
@@ -262,7 +263,7 @@ export default function App() {
 
   return (
     <div
-      className={[isProfileViewer ? 'team-shell' : 'app-shell', view === 'login' ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}
+      className={[isProfileViewer ? 'team-shell' : 'app-shell', isAuthView ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}
       style={gapHeight ? { '--gap-height': `${gapHeight}px` } : undefined}
     >
       {narrow ? (
@@ -277,7 +278,7 @@ export default function App() {
       )}
       <AccountButton
         atTop={atTop}
-        active={view === 'login'}
+        active={isAuthView}
         onLogin={() => {
           if (view === 'echipa') sessionStorage.setItem(RETURN_KEY, window.location.pathname)
           else sessionStorage.removeItem(RETURN_KEY)
