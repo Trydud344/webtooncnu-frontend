@@ -337,9 +337,9 @@ export default function App() {
       {view === 'admin' ? (
         <Admin />
       ) : view === 'echipa' ? (
-        <Echipa profileId={route.profileId} />
+        <Echipa profileId={route.profileId} onRepair={!archived ? () => setRepairing(true) : undefined} />
       ) : view === 'platforma' && section === 'echipa' ? (
-        <Echipa />
+        <Echipa onRepair={!archived ? () => setRepairing(true) : undefined} />
       ) : view === 'platforma' && section === 'noutati' ? (
         <Platforma
           onOpenResources={() => navigate('resurse', null, resurseHistory(true))}

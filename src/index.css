@@ -640,46 +640,6 @@ body nav-bar .nb-highlight {
   font-weight: 500;
 }
 
-.team-works {
-  flex: none;
-  margin-top: 1.5rem;
-  padding-top: 1.5rem;
-  padding-bottom: 2rem;
-  border-top: 1px solid var(--line);
-  padding-inline: max(0.625rem, calc((100% - 90ch) / 2 + 0.625rem));
-}
-
-.team-works h2,
-.team-works p,
-.team-works ul {
-  margin: 0;
-}
-
-.team-works ul {
-  list-style: none;
-  padding: 0;
-}
-
-.team-works .form {
-  margin: 1rem 0;
-}
-
-.team-work {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-  align-items: baseline;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.team-work iframe {
-  flex: 1 0 100%;
-  width: 100%;
-  aspect-ratio: 100 / 70.7;
-  border: 0;
-}
-
 .team-page .field textarea {
   width: 100%;
   color: inherit;
