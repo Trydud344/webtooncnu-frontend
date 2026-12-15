@@ -9,6 +9,7 @@ import Inscriere from './pages/Inscriere.jsx'
 import Admin from './pages/Admin.jsx'
 import Platforma from './pages/Platforma.jsx'
 import Echipa from './pages/Echipa.jsx'
+import Lucrare from './pages/Lucrare.jsx'
 import Evenimente from './pages/Evenimente.jsx'
 import Editii from './pages/Editii.jsx'
 import Acasa from './pages/Acasa.jsx'
@@ -218,6 +219,7 @@ export default function App() {
   const onPlatform = view === 'platforma' || onOwnProfile || (view === 'resurse' && resurseOpenedFromPlatform())
   const platformNav = onPlatform || (view === 'login' && holdPlatformNav)
   const isAuthView = view === 'login' || view === 'inscriere'
+  const isWorkPage = view === 'platforma' && section === 'lucrare'
   const narrow = useNarrow()
   const navItems = platformNav ? platformItems : ITEMS
   const navActive = view === 'login'
@@ -225,11 +227,20 @@ export default function App() {
     : platformNav
       ? (view === 'resurse'
         ? '/resurse'
-        : (platformItems.find((item) => item.section === (onOwnProfile ? 'echipa' : section))?.href || '/platforma'))
+        : isWorkPage
+          ? '/platforma/lucrare'
+          : (platformItems.find((item) => item.section === (onOwnProfile ? 'echipa' : section))?.href || '/platforma'))
       : `/${view}`
   const openLogin = () => {
     setHoldPlatformNav(onPlatform)
     navigate('login')
+  }
+  const openWork = () => {
+    if (!readSignedIn()) {
+      openLogin()
+      return
+    }
+    navigate('platforma', 'lucrare')
   }
   const enterTeamPlatform = () => {
     fetch('/api/me/profile', { credentials: 'include' })
@@ -263,7 +274,7 @@ export default function App() {
 
   return (
     <div
-      className={[isProfileViewer ? 'team-shell' : 'app-shell', isAuthView ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}
+      className={[isProfileViewer ? 'team-shell' : 'app-shell', isAuthView || isWorkPage ? 'no-nav-highlight' : '', showGap || showArchive ? 'has-gap' : ''].filter(Boolean).join(' ') || undefined}
       style={gapHeight ? { '--gap-height': `${gapHeight}px` } : undefined}
     >
       {narrow ? (
@@ -337,38 +348,19 @@ export default function App() {
       {view === 'admin' ? (
         <Admin />
       ) : view === 'echipa' ? (
-        <Echipa profileId={route.profileId} onRepair={!archived ? () => setRepairing(true) : undefined} />
+        <Echipa profileId={route.profileId} onOpenWork={openWork} />
       ) : view === 'platforma' && section === 'echipa' ? (
-        <Echipa onRepair={!archived ? () => setRepairing(true) : undefined} />
+        <Echipa onOpenWork={openWork} />
+      ) : isWorkPage ? (
+        <Lucrare
+          onBack={() => go({ href: '/platforma/echipa' })}
+          onLogin={openLogin}
+          onRepair={!archived ? () => setRepairing(true) : undefined}
+        />
       ) : view === 'platforma' && section === 'noutati' ? (
         <Platforma
           onOpenResources={() => navigate('resurse', null, resurseHistory(true))}
-          onOpenWork={() => {
-            const land = (id) => {
-              openProfile(id)
-              window.location.hash = 'lucrare'
-            }
-            if (!readSignedIn()) {
-              openLogin()
-              return
-            }
-            if (ownProfileId) {
-              land(ownProfileId)
-              return
-            }
-            fetch('/api/me/profile', { credentials: 'include' })
-              .then((response) => (response.ok ? response.json() : null))
-              .then((data) => {
-                if (!data?.id) {
-                  writeSignedIn(false)
-                  openLogin()
-                  return
-                }
-                setOwnProfileId(data.id)
-                land(data.id)
-              })
-              .catch(() => openLogin())
-          }}
+          onOpenWork={openWork}
         />
       ) : view === 'platforma' ? (
         <main className="page">

@@ -9,7 +9,7 @@ export const PLATFORM_ITEMS = [
   { label: 'echipa mea', href: '/platforma/echipa', section: 'echipa' },
 ]
 
-const PLATFORM_SECTIONS = new Set(PLATFORM_ITEMS.map((item) => item.section))
+const PLATFORM_SECTIONS = new Set([...PLATFORM_ITEMS.map((item) => item.section), 'lucrare'])
 const PROFILE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 function segments(pathname) {

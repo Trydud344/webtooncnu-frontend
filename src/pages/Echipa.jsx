@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { gsap } from 'gsap'
 import { notifyProfile, readSignedIn, subscribeAuth, writeSignedIn } from '../session.js'
 import { useTurnstile, withTurnstile } from '../turnstile.js'
-import WorkFolder from '../components/WorkFolder.jsx'
 const UNIT_LABELS = {
   scoala: 'Școală',
   club: 'Club',
@@ -112,7 +111,7 @@ function fillSlot(el, slot) {
   })
 }
 
-export default function Echipa({ profileId = '', onRepair }) {
+export default function Echipa({ profileId = '', onOpenWork }) {
   const shared = Boolean(profileId)
   const [signedIn, setSignedIn] = useState(readSignedIn)
   const [access, setAccess] = useState(shared ? 'loading' : 'owner')
@@ -311,7 +310,7 @@ export default function Echipa({ profileId = '', onRepair }) {
       window.removeEventListener('resize', place)
       page?.removeEventListener('scroll', place)
     }
-  }, [open, editing, profile?.embed_url, profile?.account, owns, phase])
+  }, [open, editing, profile?.embed_url, profile?.account, phase])
 
   useLayoutEffect(() => {
     if (!settled || !closeRef.current) return undefined
@@ -468,7 +467,7 @@ export default function Echipa({ profileId = '', onRepair }) {
   return (
     <main
       ref={pageRef}
-      className={['team-page', profile?.account || owns ? 'has-account' : ''].filter(Boolean).join(' ')}
+      className={['team-page', profile?.account ? 'has-account' : ''].filter(Boolean).join(' ')}
       aria-busy={showSkeleton || undefined}
       style={background ? { color: inkFor(background) } : undefined}
     >
@@ -489,9 +488,14 @@ export default function Echipa({ profileId = '', onRepair }) {
                 <span className="team-avatar" aria-hidden="true" />
               )}
               <h1 className="team-name">{displayName}</h1>
-              {mine && !archived ? (
+              {(owns && onOpenWork) || (mine && !archived) ? (
                 <div className="team-actions">
-                  <button type="button" className="team-edit" onClick={openEdit}>Editare Profil</button>
+                  {owns && onOpenWork ? (
+                    <button type="button" className="team-edit" onClick={onOpenWork}>Încarcă lucrarea</button>
+                  ) : null}
+                  {mine && !archived ? (
+                    <button type="button" className="team-edit" onClick={openEdit}>Editare Profil</button>
+                  ) : null}
                 </div>
               ) : null}
             </>
@@ -537,11 +541,10 @@ export default function Echipa({ profileId = '', onRepair }) {
           <div className={frameReady ? 'team-frame-slot' : 'team-frame-slot skeleton'} ref={slotRef} />
         ) : showSkeleton ? (
           <div className="skeleton skeleton-frame" />
-        ) : !owns && !profile?.account ? (
+        ) : (
           <div className="team-frame" />
-        ) : null}
+        )}
         {profile?.account ? <AccountDossier account={profile.account} /> : null}
-        {owns ? <WorkFolder onRepair={onRepair} /> : null}
       </div>
       {profile?.embed_url
         ? createPortal(

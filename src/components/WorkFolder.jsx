@@ -168,7 +168,6 @@ export default function WorkFolder({ onRepair }) {
   const fileInputRef = useRef(null)
   const dropDepthRef = useRef(0)
   const noticeTimerRef = useRef(0)
-  const scrolledRef = useRef(false)
   const pdfUrlsRef = useRef(new Map())
   const submissionCheck = useTurnstile('submission')
   const pdfInputId = useId()
@@ -270,13 +269,6 @@ export default function WorkFolder({ onRepair }) {
     load()
     return subscribeProfile(load)
   }, [])
-
-  useEffect(() => {
-    if (!folder || scrolledRef.current || window.location.hash !== '#lucrare') return
-    scrolledRef.current = true
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    document.getElementById('lucrare')?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' })
-  }, [folder])
 
   useEffect(() => {
     for (const version of folder?.versions || []) {
@@ -474,9 +466,9 @@ export default function WorkFolder({ onRepair }) {
   }
 
   return (
-    <section className="team-works work-folder" id="lucrare" aria-label="lucrare">
+    <section className="work-folder" id="lucrare" aria-label="lucrare">
       <header className="work-head">
-        <h2>lucrare</h2>
+        <h1>lucrare</h1>
         {folder ? (
           <div className="work-quota">
             <span className="work-quota-text">
